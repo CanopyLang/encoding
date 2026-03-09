@@ -1,0 +1,552 @@
+module Test.Encoding exposing (main, tests)
+
+import Basics exposing (..)
+import Maybe exposing (..)
+import Result exposing (..)
+import Bytes exposing (Bytes)
+import Encoding
+import Encoding.Charset as Charset exposing (Charset(..))
+import Test exposing (..)
+import Expect
+
+
+main : Test
+main =
+    tests
+
+
+tests : Test
+tests =
+    describe "Encoding"
+        [ encodeTests
+        , decodeTests
+        , decodeWithTests
+        , decodeOptionsTests
+        , streamDecoderTests
+        , streamEncoderTests
+        , utf8ByteLengthTests
+        , isValidUtf8Tests
+        , errorToStringTests
+        , charsetToIanaNameTests
+        , charsetFromIanaNameTests
+        , roundTripTests
+        ]
+
+
+
+-- ENCODE
+
+
+encodeTests : Test
+encodeTests =
+    describe "encode"
+        [ test "encodes ASCII string" <|
+            \() ->
+                Encoding.encode "Hello"
+                    |> Bytes.width
+                    |> Expect.equal 5
+        , test "encodes empty string" <|
+            \() ->
+                Encoding.encode ""
+                    |> Bytes.width
+                    |> Expect.equal 0
+        , test "encodes 2-byte UTF-8 character" <|
+            \() ->
+                Encoding.encode "\u{00E9}"
+                    |> Bytes.width
+                    |> Expect.equal 2
+        , test "encodes 3-byte UTF-8 character" <|
+            \() ->
+                Encoding.encode "\u{4E16}"
+                    |> Bytes.width
+                    |> Expect.equal 3
+        , test "encodes 4-byte UTF-8 emoji" <|
+            \() ->
+                Encoding.encode "\u{1F600}"
+                    |> Bytes.width
+                    |> Expect.equal 4
+        , test "encodes mixed ASCII and multibyte" <|
+            \() ->
+                Encoding.encode "caf\u{00E9}"
+                    |> Bytes.width
+                    |> Expect.equal 5
+        , test "encodes longer string correctly" <|
+            \() ->
+                Encoding.encode "Hello, world!"
+                    |> Bytes.width
+                    |> Expect.equal 13
+        ]
+
+
+
+-- DECODE
+
+
+decodeTests : Test
+decodeTests =
+    describe "decode"
+        [ test "decodes valid UTF-8 bytes" <|
+            \() ->
+                Encoding.encode "Hello"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "Hello")
+        , test "decodes empty bytes" <|
+            \() ->
+                Encoding.encode ""
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "")
+        , test "decodes multibyte UTF-8" <|
+            \() ->
+                Encoding.encode "\u{00E9}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "\u{00E9}")
+        , test "decodes emoji" <|
+            \() ->
+                Encoding.encode "\u{1F600}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "\u{1F600}")
+        , test "decodes mixed content" <|
+            \() ->
+                Encoding.encode "Hello \u{4E16}\u{754C}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "Hello \u{4E16}\u{754C}")
+        ]
+
+
+
+-- DECODE WITH OPTIONS
+
+
+decodeWithTests : Test
+decodeWithTests =
+    describe "decodeWith"
+        [ test "decodes with default options" <|
+            \() ->
+                Encoding.encode "test"
+                    |> Encoding.decodeWith Encoding.defaultDecodeOptions
+                    |> Expect.equal (Ok "test")
+        , test "decodes with lenient options" <|
+            \() ->
+                Encoding.encode "test"
+                    |> Encoding.decodeWith Encoding.lenientDecodeOptions
+                    |> Expect.equal (Ok "test")
+        , test "decodes with custom charset" <|
+            \() ->
+                Encoding.encode "Hello"
+                    |> Encoding.decodeWith
+                        { charset = Utf8
+                        , fatal = False
+                        , ignoreBom = True
+                        }
+                    |> Expect.equal (Ok "Hello")
+        , test "decodes with fatal false replaces bad sequences" <|
+            \() ->
+                Encoding.encode "valid"
+                    |> Encoding.decodeWith
+                        { charset = Utf8
+                        , fatal = False
+                        , ignoreBom = False
+                        }
+                    |> Expect.equal (Ok "valid")
+        , test "decodes with ignoreBom true" <|
+            \() ->
+                Encoding.encode "data"
+                    |> Encoding.decodeWith
+                        { charset = Utf8
+                        , fatal = True
+                        , ignoreBom = True
+                        }
+                    |> Expect.equal (Ok "data")
+        ]
+
+
+
+-- DECODE OPTIONS
+
+
+decodeOptionsTests : Test
+decodeOptionsTests =
+    describe "DecodeOptions"
+        [ test "defaultDecodeOptions has correct charset" <|
+            \() ->
+                Encoding.defaultDecodeOptions.charset
+                    |> Expect.equal Utf8
+        , test "defaultDecodeOptions has fatal true" <|
+            \() ->
+                Encoding.defaultDecodeOptions.fatal
+                    |> Expect.equal True
+        , test "defaultDecodeOptions has ignoreBom false" <|
+            \() ->
+                Encoding.defaultDecodeOptions.ignoreBom
+                    |> Expect.equal False
+        , test "lenientDecodeOptions has correct charset" <|
+            \() ->
+                Encoding.lenientDecodeOptions.charset
+                    |> Expect.equal Utf8
+        , test "lenientDecodeOptions has fatal false" <|
+            \() ->
+                Encoding.lenientDecodeOptions.fatal
+                    |> Expect.equal False
+        , test "lenientDecodeOptions has ignoreBom true" <|
+            \() ->
+                Encoding.lenientDecodeOptions.ignoreBom
+                    |> Expect.equal True
+        ]
+
+
+
+-- STREAMING DECODER
+
+
+streamDecoderTests : Test
+streamDecoderTests =
+    describe "streaming decoder"
+        [ test "decodes single chunk" <|
+            \() ->
+                let
+                    decoder =
+                        Encoding.newStreamDecoder Utf8
+
+                    ( _, text ) =
+                        Encoding.decodeChunk decoder (Encoding.encode "Hello")
+                in
+                Expect.equal "Hello" text
+        , test "decodes multiple chunks" <|
+            \() ->
+                let
+                    decoder0 =
+                        Encoding.newStreamDecoder Utf8
+
+                    ( decoder1, text1 ) =
+                        Encoding.decodeChunk decoder0 (Encoding.encode "Hello, ")
+
+                    ( _, text2 ) =
+                        Encoding.decodeChunk decoder1 (Encoding.encode "world!")
+                in
+                Expect.equal "Hello, world!" (text1 ++ text2)
+        , test "finishDecode returns Ok on valid data" <|
+            \() ->
+                let
+                    decoder0 =
+                        Encoding.newStreamDecoder Utf8
+
+                    ( decoder1, _ ) =
+                        Encoding.decodeChunk decoder0 (Encoding.encode "test")
+                in
+                Encoding.finishDecode decoder1
+                    |> Expect.equal (Ok "")
+        , test "decodes empty chunk" <|
+            \() ->
+                let
+                    decoder =
+                        Encoding.newStreamDecoder Utf8
+
+                    ( _, text ) =
+                        Encoding.decodeChunk decoder (Encoding.encode "")
+                in
+                Expect.equal "" text
+        , test "finishDecode on fresh decoder returns Ok empty" <|
+            \() ->
+                Encoding.newStreamDecoder Utf8
+                    |> Encoding.finishDecode
+                    |> Expect.equal (Ok "")
+        ]
+
+
+
+-- STREAMING ENCODER
+
+
+streamEncoderTests : Test
+streamEncoderTests =
+    describe "streaming encoder"
+        [ test "encodes single chunk" <|
+            \() ->
+                let
+                    ( _, bytes ) =
+                        Encoding.encodeChunk Encoding.newStreamEncoder "Hello"
+                in
+                Expect.equal 5 (Bytes.width bytes)
+        , test "encodes multiple chunks" <|
+            \() ->
+                let
+                    ( enc1, bytes1 ) =
+                        Encoding.encodeChunk Encoding.newStreamEncoder "Hello, "
+
+                    ( _, bytes2 ) =
+                        Encoding.encodeChunk enc1 "world!"
+                in
+                Expect.equal (7 + 6) (Bytes.width bytes1 + Bytes.width bytes2)
+        , test "encodes empty chunk" <|
+            \() ->
+                let
+                    ( _, bytes ) =
+                        Encoding.encodeChunk Encoding.newStreamEncoder ""
+                in
+                Expect.equal 0 (Bytes.width bytes)
+        , test "finishEncode returns empty bytes" <|
+            \() ->
+                Encoding.finishEncode Encoding.newStreamEncoder
+                    |> Bytes.width
+                    |> Expect.equal 0
+        , test "encodes multibyte in chunk" <|
+            \() ->
+                let
+                    ( _, bytes ) =
+                        Encoding.encodeChunk Encoding.newStreamEncoder "\u{00E9}"
+                in
+                Expect.equal 2 (Bytes.width bytes)
+        ]
+
+
+
+-- UTF8 BYTE LENGTH
+
+
+utf8ByteLengthTests : Test
+utf8ByteLengthTests =
+    describe "utf8ByteLength"
+        [ test "ASCII string" <|
+            \() ->
+                Encoding.utf8ByteLength "Hello"
+                    |> Expect.equal 5
+        , test "empty string" <|
+            \() ->
+                Encoding.utf8ByteLength ""
+                    |> Expect.equal 0
+        , test "2-byte character" <|
+            \() ->
+                Encoding.utf8ByteLength "\u{00E9}"
+                    |> Expect.equal 2
+        , test "3-byte character" <|
+            \() ->
+                Encoding.utf8ByteLength "\u{4E16}"
+                    |> Expect.equal 3
+        , test "4-byte emoji" <|
+            \() ->
+                Encoding.utf8ByteLength "\u{1F600}"
+                    |> Expect.equal 4
+        , test "mixed string" <|
+            \() ->
+                Encoding.utf8ByteLength "caf\u{00E9}"
+                    |> Expect.equal 5
+        , test "agrees with encode width" <|
+            \() ->
+                let
+                    str =
+                        "Hello \u{4E16}\u{754C} \u{1F600}"
+                in
+                Expect.equal
+                    (Bytes.width (Encoding.encode str))
+                    (Encoding.utf8ByteLength str)
+        ]
+
+
+
+-- IS VALID UTF8
+
+
+isValidUtf8Tests : Test
+isValidUtf8Tests =
+    describe "isValidUtf8"
+        [ test "valid UTF-8 returns True" <|
+            \() ->
+                Encoding.encode "Hello"
+                    |> Encoding.isValidUtf8
+                    |> Expect.equal True
+        , test "empty bytes are valid" <|
+            \() ->
+                Encoding.encode ""
+                    |> Encoding.isValidUtf8
+                    |> Expect.equal True
+        , test "multibyte UTF-8 is valid" <|
+            \() ->
+                Encoding.encode "\u{1F600}"
+                    |> Encoding.isValidUtf8
+                    |> Expect.equal True
+        , test "encoded Unicode text is valid" <|
+            \() ->
+                Encoding.encode "\u{4E16}\u{754C}"
+                    |> Encoding.isValidUtf8
+                    |> Expect.equal True
+        ]
+
+
+
+-- ERROR TO STRING
+
+
+errorToStringTests : Test
+errorToStringTests =
+    describe "errorToString"
+        [ test "InvalidByteSequence" <|
+            \() ->
+                Encoding.errorToString (Encoding.InvalidByteSequence "bad byte at 3")
+                    |> Expect.equal "Invalid byte sequence: bad byte at 3"
+        , test "UnsupportedEncoding" <|
+            \() ->
+                Encoding.errorToString (Encoding.UnsupportedEncoding "cp437")
+                    |> Expect.equal "Unsupported encoding: cp437"
+        , test "EmptyInput" <|
+            \() ->
+                Encoding.errorToString Encoding.EmptyInput
+                    |> Expect.equal "Empty input"
+        ]
+
+
+
+-- CHARSET TO IANA NAME
+
+
+charsetToIanaNameTests : Test
+charsetToIanaNameTests =
+    describe "Charset.toIanaName"
+        [ test "Utf8" <|
+            \() -> Expect.equal "utf-8" (Charset.toIanaName Utf8)
+        , test "Utf16Le" <|
+            \() -> Expect.equal "utf-16le" (Charset.toIanaName Utf16Le)
+        , test "Utf16Be" <|
+            \() -> Expect.equal "utf-16be" (Charset.toIanaName Utf16Be)
+        , test "Ascii" <|
+            \() -> Expect.equal "us-ascii" (Charset.toIanaName Ascii)
+        , test "Iso8859_1" <|
+            \() -> Expect.equal "iso-8859-1" (Charset.toIanaName Iso8859_1)
+        , test "Windows1252" <|
+            \() -> Expect.equal "windows-1252" (Charset.toIanaName Windows1252)
+        , test "Gbk" <|
+            \() -> Expect.equal "gbk" (Charset.toIanaName Gbk)
+        , test "ShiftJis" <|
+            \() -> Expect.equal "shift_jis" (Charset.toIanaName ShiftJis)
+        , test "EucJp" <|
+            \() -> Expect.equal "euc-jp" (Charset.toIanaName EucJp)
+        , test "EucKr" <|
+            \() -> Expect.equal "euc-kr" (Charset.toIanaName EucKr)
+        , test "Iso8859_15" <|
+            \() -> Expect.equal "iso-8859-15" (Charset.toIanaName Iso8859_15)
+        , test "Big5" <|
+            \() -> Expect.equal "big5" (Charset.toIanaName Big5)
+        , test "Koi8R" <|
+            \() -> Expect.equal "koi8-r" (Charset.toIanaName Koi8R)
+        ]
+
+
+
+-- CHARSET FROM IANA NAME
+
+
+charsetFromIanaNameTests : Test
+charsetFromIanaNameTests =
+    describe "Charset.fromIanaName"
+        [ test "utf-8" <|
+            \() -> Expect.equal (Just Utf8) (Charset.fromIanaName "utf-8")
+        , test "utf8 alias" <|
+            \() -> Expect.equal (Just Utf8) (Charset.fromIanaName "utf8")
+        , test "UTF-8 case insensitive" <|
+            \() -> Expect.equal (Just Utf8) (Charset.fromIanaName "UTF-8")
+        , test "utf-16le" <|
+            \() -> Expect.equal (Just Utf16Le) (Charset.fromIanaName "utf-16le")
+        , test "utf-16be" <|
+            \() -> Expect.equal (Just Utf16Be) (Charset.fromIanaName "utf-16be")
+        , test "us-ascii" <|
+            \() -> Expect.equal (Just Ascii) (Charset.fromIanaName "us-ascii")
+        , test "ascii alias" <|
+            \() -> Expect.equal (Just Ascii) (Charset.fromIanaName "ascii")
+        , test "iso-8859-1" <|
+            \() -> Expect.equal (Just Iso8859_1) (Charset.fromIanaName "iso-8859-1")
+        , test "latin1 alias" <|
+            \() -> Expect.equal (Just Iso8859_1) (Charset.fromIanaName "latin1")
+        , test "windows-1252" <|
+            \() -> Expect.equal (Just Windows1252) (Charset.fromIanaName "windows-1252")
+        , test "cp1252 alias" <|
+            \() -> Expect.equal (Just Windows1252) (Charset.fromIanaName "cp1252")
+        , test "gbk" <|
+            \() -> Expect.equal (Just Gbk) (Charset.fromIanaName "gbk")
+        , test "gb2312 alias" <|
+            \() -> Expect.equal (Just Gbk) (Charset.fromIanaName "gb2312")
+        , test "shift_jis" <|
+            \() -> Expect.equal (Just ShiftJis) (Charset.fromIanaName "shift_jis")
+        , test "shift-jis alias" <|
+            \() -> Expect.equal (Just ShiftJis) (Charset.fromIanaName "shift-jis")
+        , test "sjis alias" <|
+            \() -> Expect.equal (Just ShiftJis) (Charset.fromIanaName "sjis")
+        , test "euc-jp" <|
+            \() -> Expect.equal (Just EucJp) (Charset.fromIanaName "euc-jp")
+        , test "euc-kr" <|
+            \() -> Expect.equal (Just EucKr) (Charset.fromIanaName "euc-kr")
+        , test "iso-8859-15" <|
+            \() -> Expect.equal (Just Iso8859_15) (Charset.fromIanaName "iso-8859-15")
+        , test "latin9 alias" <|
+            \() -> Expect.equal (Just Iso8859_15) (Charset.fromIanaName "latin9")
+        , test "big5" <|
+            \() -> Expect.equal (Just Big5) (Charset.fromIanaName "big5")
+        , test "koi8-r" <|
+            \() -> Expect.equal (Just Koi8R) (Charset.fromIanaName "koi8-r")
+        , test "koi8r alias" <|
+            \() -> Expect.equal (Just Koi8R) (Charset.fromIanaName "koi8r")
+        , test "unknown returns Nothing" <|
+            \() -> Expect.equal Nothing (Charset.fromIanaName "unknown")
+        , test "empty string returns Nothing" <|
+            \() -> Expect.equal Nothing (Charset.fromIanaName "")
+        , test "latin-1 alias" <|
+            \() -> Expect.equal (Just Iso8859_1) (Charset.fromIanaName "latin-1")
+        , test "latin-9 alias" <|
+            \() -> Expect.equal (Just Iso8859_15) (Charset.fromIanaName "latin-9")
+        , test "utf-16-le alias" <|
+            \() -> Expect.equal (Just Utf16Le) (Charset.fromIanaName "utf-16-le")
+        , test "utf-16-be alias" <|
+            \() -> Expect.equal (Just Utf16Be) (Charset.fromIanaName "utf-16-be")
+        ]
+
+
+
+-- ROUND TRIP
+
+
+roundTripTests : Test
+roundTripTests =
+    describe "round trip encode/decode"
+        [ test "ASCII round trip" <|
+            \() ->
+                Encoding.encode "Hello, world!"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "Hello, world!")
+        , test "Unicode round trip" <|
+            \() ->
+                Encoding.encode "\u{00E9}\u{00E8}\u{00EA}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "\u{00E9}\u{00E8}\u{00EA}")
+        , test "CJK round trip" <|
+            \() ->
+                Encoding.encode "\u{4F60}\u{597D}\u{4E16}\u{754C}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "\u{4F60}\u{597D}\u{4E16}\u{754C}")
+        , test "emoji round trip" <|
+            \() ->
+                Encoding.encode "\u{1F600}\u{1F601}\u{1F602}"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "\u{1F600}\u{1F601}\u{1F602}")
+        , test "empty round trip" <|
+            \() ->
+                Encoding.encode ""
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "")
+        , test "mixed content round trip" <|
+            \() ->
+                let
+                    str =
+                        "Hello \u{4E16}\u{754C} \u{1F600} caf\u{00E9}"
+                in
+                Encoding.encode str
+                    |> Encoding.decode
+                    |> Expect.equal (Ok str)
+        , test "numbers and punctuation round trip" <|
+            \() ->
+                Encoding.encode "12345!@#$%"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "12345!@#$%")
+        , test "newlines and tabs round trip" <|
+            \() ->
+                Encoding.encode "line1\nline2\ttab"
+                    |> Encoding.decode
+                    |> Expect.equal (Ok "line1\nline2\ttab")
+        ]

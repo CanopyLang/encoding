@@ -1,0 +1,149 @@
+module Encoding.Charset exposing
+    ( Charset(..)
+    , toIanaName
+    , fromIanaName
+    )
+
+
+{-| Character encoding identifiers for use with the Encoding API.
+
+TextEncoder only supports UTF-8 for encoding strings to bytes. TextDecoder
+supports these and many more encodings for decoding byte data back to strings.
+This module provides a type-safe way to specify which encoding to use.
+
+# Charsets
+@docs Charset
+
+# Conversion
+@docs toIanaName, fromIanaName
+
+-}
+
+
+{-| Supported character encodings for decoding.
+
+TextEncoder only supports UTF-8 for encoding. TextDecoder supports
+these and many more encodings for decoding byte data back to strings.
+-}
+type Charset
+    = Utf8
+    | Utf16Le
+    | Utf16Be
+    | Ascii
+    | Iso8859_1
+    | Windows1252
+    | Gbk
+    | ShiftJis
+    | EucJp
+    | EucKr
+    | Iso8859_15
+    | Big5
+    | Koi8R
+
+
+{-| Convert a charset to its IANA name string.
+
+Used internally by the FFI to construct TextDecoder instances.
+
+    toIanaName Utf8 == "utf-8"
+    toIanaName ShiftJis == "shift_jis"
+-}
+toIanaName : Charset -> String
+toIanaName charset =
+    case charset of
+        Utf8 ->
+            "utf-8"
+
+        Utf16Le ->
+            "utf-16le"
+
+        Utf16Be ->
+            "utf-16be"
+
+        Ascii ->
+            "us-ascii"
+
+        Iso8859_1 ->
+            "iso-8859-1"
+
+        Windows1252 ->
+            "windows-1252"
+
+        Gbk ->
+            "gbk"
+
+        ShiftJis ->
+            "shift_jis"
+
+        EucJp ->
+            "euc-jp"
+
+        EucKr ->
+            "euc-kr"
+
+        Iso8859_15 ->
+            "iso-8859-15"
+
+        Big5 ->
+            "big5"
+
+        Koi8R ->
+            "koi8-r"
+
+
+{-| Parse an IANA encoding name to a Charset.
+
+Returns Nothing for unsupported or unrecognized encoding names.
+Case-insensitive matching is performed by converting the input to lowercase.
+
+    fromIanaName "utf-8" == Just Utf8
+    fromIanaName "iso-8859-1" == Just Iso8859_1
+    fromIanaName "unknown" == Nothing
+-}
+fromIanaName : String -> Maybe Charset
+fromIanaName name =
+    let
+        lower =
+            String.toLower name
+    in
+    if lower == "utf-8" || lower == "utf8" then
+        Just Utf8
+
+    else if lower == "utf-16le" || lower == "utf-16-le" then
+        Just Utf16Le
+
+    else if lower == "utf-16be" || lower == "utf-16-be" then
+        Just Utf16Be
+
+    else if lower == "us-ascii" || lower == "ascii" then
+        Just Ascii
+
+    else if lower == "iso-8859-1" || lower == "latin1" || lower == "latin-1" then
+        Just Iso8859_1
+
+    else if lower == "windows-1252" || lower == "cp1252" then
+        Just Windows1252
+
+    else if lower == "gbk" || lower == "gb2312" then
+        Just Gbk
+
+    else if lower == "shift_jis" || lower == "shift-jis" || lower == "sjis" then
+        Just ShiftJis
+
+    else if lower == "euc-jp" then
+        Just EucJp
+
+    else if lower == "euc-kr" then
+        Just EucKr
+
+    else if lower == "iso-8859-15" || lower == "latin9" || lower == "latin-9" then
+        Just Iso8859_15
+
+    else if lower == "big5" then
+        Just Big5
+
+    else if lower == "koi8-r" || lower == "koi8r" then
+        Just Koi8R
+
+    else
+        Nothing

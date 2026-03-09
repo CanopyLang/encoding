@@ -1,0 +1,298 @@
+module Encoding exposing
+    ( Error(..)
+    , DecodeOptions
+    , StreamDecoder
+    , StreamEncoder
+    , encode
+    , encodeInto
+    , decode
+    , decodeWith
+    , defaultDecodeOptions
+    , lenientDecodeOptions
+    , newStreamDecoder
+    , decodeChunk
+    , finishDecode
+    , newStreamEncoder
+    , encodeChunk
+    , finishEncode
+    , utf8ByteLength
+    , isValidUtf8
+    , errorToString
+    )
+
+
+{-| TextEncoder/TextDecoder wrapper for converting between strings and byte
+sequences in various character encodings.
+
+This package provides type-safe access to the browser's Encoding API, enabling
+conversion between JavaScript strings (UTF-16) and byte sequences in UTF-8
+and many legacy encodings.
+
+# Encode
+@docs encode, encodeInto
+
+# Decode
+@docs decode, decodeWith
+
+# Options
+@docs DecodeOptions, defaultDecodeOptions, lenientDecodeOptions
+
+# Errors
+@docs Error, errorToString
+
+# Streaming Decode
+@docs StreamDecoder, newStreamDecoder, decodeChunk, finishDecode
+
+# Streaming Encode
+@docs StreamEncoder, newStreamEncoder, encodeChunk, finishEncode
+
+# Utilities
+@docs utf8ByteLength, isValidUtf8
+
+-}
+
+
+import Bytes exposing (Bytes)
+import Encoding.Charset as Charset
+import Task exposing (Task)
+
+foreign import javascript "external/encoding.js" as EncodingFFI
+
+
+{-| Errors that can occur during encoding or decoding operations. -}
+type Error
+    = InvalidByteSequence String
+    | UnsupportedEncoding String
+    | EmptyInput
+
+
+{-| Options for decoding byte sequences.
+
+  - `charset`: The character encoding to use for decoding.
+  - `fatal`: If True, return an error on invalid byte sequences.
+    If False, replace invalid sequences with U+FFFD (replacement character).
+  - `ignoreBom`: If True, ignore the byte order mark (BOM) at the start.
+    If False, treat the BOM as part of the content.
+-}
+type alias DecodeOptions =
+    { charset : Charset.Charset
+    , fatal : Bool
+    , ignoreBom : Bool
+    }
+
+
+{-| An opaque streaming decoder state.
+
+Used with `decodeChunk` to incrementally decode byte data that may
+contain multi-byte characters split across chunk boundaries.
+-}
+type StreamDecoder
+    = StreamDecoder
+
+
+{-| An opaque streaming encoder state.
+
+Used with `encodeChunk` to incrementally encode string data to UTF-8 bytes.
+-}
+type StreamEncoder
+    = StreamEncoder
+
+
+{-| Encode a string to UTF-8 bytes.
+
+This is the most common encoding operation. JavaScript strings (UTF-16)
+are converted to UTF-8 byte sequences.
+
+    Encoding.encode "Hello" -- 5 bytes: [72, 101, 108, 108, 111]
+    Encoding.encode ""      -- 0 bytes
+-}
+encode : String -> Bytes
+encode =
+    EncodingFFI.encode
+
+
+{-| Encode a string into an existing Bytes buffer.
+
+Writes into the provided buffer and returns the number of code units
+read from the string and the number of bytes written to the buffer.
+Useful for encoding into a pre-allocated buffer to avoid allocation.
+
+    Encoding.encodeInto "Hello" buffer
+    -- Succeeds with { read = 5, written = 5 }
+-}
+encodeInto : String -> Bytes -> Task Error { read : Int, written : Int }
+encodeInto =
+    EncodingFFI.encodeInto
+
+
+{-| Decode bytes to a string using UTF-8 with fatal error handling.
+
+Returns an error if the bytes contain invalid UTF-8 sequences.
+
+    Encoding.decode myUtf8Bytes == Ok "Hello, world!"
+-}
+decode : Bytes -> Result Error String
+decode bytes =
+    EncodingFFI.decodeWith "utf-8" True False bytes
+
+
+{-| Decode bytes to a string using the specified encoding and options.
+
+Use this for non-UTF-8 data, or when you need to control error handling
+for malformed input.
+
+    Encoding.decodeWith
+        { charset = Charset.Windows1252
+        , fatal = True
+        , ignoreBom = False
+        }
+        fileBytes
+-}
+decodeWith : DecodeOptions -> Bytes -> Result Error String
+decodeWith options bytes =
+    EncodingFFI.decodeWith
+        (Charset.toIanaName options.charset)
+        options.fatal
+        options.ignoreBom
+        bytes
+
+
+{-| Default decode options: UTF-8, fatal errors, respect BOM.
+
+    defaultDecodeOptions ==
+        { charset = Charset.Utf8
+        , fatal = True
+        , ignoreBom = False
+        }
+-}
+defaultDecodeOptions : DecodeOptions
+defaultDecodeOptions =
+    { charset = Charset.Utf8
+    , fatal = True
+    , ignoreBom = False
+    }
+
+
+{-| Lenient decode options: UTF-8, replacement characters for errors, ignore BOM.
+
+    lenientDecodeOptions ==
+        { charset = Charset.Utf8
+        , fatal = False
+        , ignoreBom = True
+        }
+-}
+lenientDecodeOptions : DecodeOptions
+lenientDecodeOptions =
+    { charset = Charset.Utf8
+    , fatal = False
+    , ignoreBom = True
+    }
+
+
+{-| Create a new streaming decoder for the given charset.
+
+Use this when processing large data in chunks. The decoder maintains
+internal state to handle multi-byte characters that may be split across
+chunk boundaries.
+
+    decoder = Encoding.newStreamDecoder Charset.Utf8
+-}
+newStreamDecoder : Charset.Charset -> StreamDecoder
+newStreamDecoder charset =
+    EncodingFFI.newStreamDecoder (Charset.toIanaName charset)
+
+
+{-| Decode a chunk of bytes using a streaming decoder.
+
+The decoder maintains state between calls. If a multi-byte character
+is split across chunk boundaries, the partial bytes are buffered and
+included in the output of the next call.
+
+    ( decoder1, text1 ) = Encoding.decodeChunk decoder0 chunk1
+    ( decoder2, text2 ) = Encoding.decodeChunk decoder1 chunk2
+-}
+decodeChunk : StreamDecoder -> Bytes -> ( StreamDecoder, String )
+decodeChunk =
+    EncodingFFI.decodeChunk
+
+
+{-| Finish streaming decode, flushing any buffered partial characters.
+
+Call this after the last chunk. If there are buffered bytes that form
+an incomplete character, they are replaced with U+FFFD or cause an
+error depending on the decoder settings.
+-}
+finishDecode : StreamDecoder -> Result Error String
+finishDecode =
+    EncodingFFI.finishDecode
+
+
+{-| Create a new streaming encoder.
+
+Since UTF-8 encoding is stateless, this is primarily for API consistency
+with the streaming decoder.
+-}
+newStreamEncoder : StreamEncoder
+newStreamEncoder =
+    EncodingFFI.newStreamEncoder
+
+
+{-| Encode a chunk of a string to UTF-8 bytes.
+
+    ( encoder1, bytes1 ) = Encoding.encodeChunk encoder0 "Hello, "
+    ( encoder2, bytes2 ) = Encoding.encodeChunk encoder1 "world!"
+-}
+encodeChunk : StreamEncoder -> String -> ( StreamEncoder, Bytes )
+encodeChunk =
+    EncodingFFI.encodeChunk
+
+
+{-| Finish streaming encode, flushing any buffered data.
+
+Since UTF-8 encoding is stateless, this returns empty bytes.
+-}
+finishEncode : StreamEncoder -> Bytes
+finishEncode =
+    EncodingFFI.finishEncode
+
+
+{-| Get the byte length of a string when encoded as UTF-8.
+
+More efficient than encoding the full string and checking the length,
+because it does not need to allocate the full byte buffer in Canopy space.
+
+    utf8ByteLength "Hello" == 5
+    utf8ByteLength "\u00e9" == 2
+    utf8ByteLength "\u{1F600}" == 4
+-}
+utf8ByteLength : String -> Int
+utf8ByteLength =
+    EncodingFFI.utf8ByteLength
+
+
+{-| Check if a Bytes value contains valid UTF-8 data.
+
+    Encoding.isValidUtf8 (Encoding.encode "Hello") == True
+-}
+isValidUtf8 : Bytes -> Bool
+isValidUtf8 =
+    EncodingFFI.isValidUtf8
+
+
+{-| Convert an encoding error to a human-readable string.
+
+    errorToString (InvalidByteSequence "bad byte at 3") == "Invalid byte sequence: bad byte at 3"
+    errorToString (UnsupportedEncoding "cp437") == "Unsupported encoding: cp437"
+    errorToString EmptyInput == "Empty input"
+-}
+errorToString : Error -> String
+errorToString error =
+    case error of
+        InvalidByteSequence msg ->
+            "Invalid byte sequence: " ++ msg
+
+        UnsupportedEncoding name ->
+            "Unsupported encoding: " ++ name
+
+        EmptyInput ->
+            "Empty input"
