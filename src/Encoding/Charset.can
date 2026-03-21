@@ -30,15 +30,49 @@ type Charset
     | Utf16Le
     | Utf16Be
     | Ascii
+      -- ISO-8859 family
     | Iso8859_1
+    | Iso8859_2
+    | Iso8859_3
+    | Iso8859_4
+    | Iso8859_5
+    | Iso8859_6
+    | Iso8859_7
+    | Iso8859_8
+    | Iso8859_8I
+    | Iso8859_10
+    | Iso8859_13
+    | Iso8859_14
+    | Iso8859_15
+    | Iso8859_16
+      -- Windows code pages
+    | Windows874
+    | Windows1250
+    | Windows1251
     | Windows1252
+    | Windows1253
+    | Windows1254
+    | Windows1255
+    | Windows1256
+    | Windows1257
+    | Windows1258
+      -- Cyrillic
+    | Koi8R
+    | Koi8U
+    | Ibm866
+    | XMacCyrillic
+      -- Mac
+    | Macintosh
+      -- CJK
     | Gbk
+    | Gb18030
+    | Big5
     | ShiftJis
+    | Iso2022Jp
     | EucJp
     | EucKr
-    | Iso8859_15
-    | Big5
-    | Koi8R
+      -- Misc
+    | XUserDefined
 
 
 {-| Convert a charset to its IANA name string.
@@ -66,14 +100,104 @@ toIanaName charset =
         Iso8859_1 ->
             "iso-8859-1"
 
+        Iso8859_2 ->
+            "iso-8859-2"
+
+        Iso8859_3 ->
+            "iso-8859-3"
+
+        Iso8859_4 ->
+            "iso-8859-4"
+
+        Iso8859_5 ->
+            "iso-8859-5"
+
+        Iso8859_6 ->
+            "iso-8859-6"
+
+        Iso8859_7 ->
+            "iso-8859-7"
+
+        Iso8859_8 ->
+            "iso-8859-8"
+
+        Iso8859_8I ->
+            "iso-8859-8-i"
+
+        Iso8859_10 ->
+            "iso-8859-10"
+
+        Iso8859_13 ->
+            "iso-8859-13"
+
+        Iso8859_14 ->
+            "iso-8859-14"
+
+        Iso8859_15 ->
+            "iso-8859-15"
+
+        Iso8859_16 ->
+            "iso-8859-16"
+
+        Windows874 ->
+            "windows-874"
+
+        Windows1250 ->
+            "windows-1250"
+
+        Windows1251 ->
+            "windows-1251"
+
         Windows1252 ->
             "windows-1252"
+
+        Windows1253 ->
+            "windows-1253"
+
+        Windows1254 ->
+            "windows-1254"
+
+        Windows1255 ->
+            "windows-1255"
+
+        Windows1256 ->
+            "windows-1256"
+
+        Windows1257 ->
+            "windows-1257"
+
+        Windows1258 ->
+            "windows-1258"
+
+        Koi8R ->
+            "koi8-r"
+
+        Koi8U ->
+            "koi8-u"
+
+        Ibm866 ->
+            "ibm866"
+
+        XMacCyrillic ->
+            "x-mac-cyrillic"
+
+        Macintosh ->
+            "macintosh"
 
         Gbk ->
             "gbk"
 
+        Gb18030 ->
+            "gb18030"
+
+        Big5 ->
+            "big5"
+
         ShiftJis ->
             "shift_jis"
+
+        Iso2022Jp ->
+            "iso-2022-jp"
 
         EucJp ->
             "euc-jp"
@@ -81,14 +205,8 @@ toIanaName charset =
         EucKr ->
             "euc-kr"
 
-        Iso8859_15 ->
-            "iso-8859-15"
-
-        Big5 ->
-            "big5"
-
-        Koi8R ->
-            "koi8-r"
+        XUserDefined ->
+            "x-user-defined"
 
 
 {-| Parse an IANA encoding name to a Charset.
@@ -118,17 +236,107 @@ fromIanaName name =
     else if lower == "us-ascii" || lower == "ascii" then
         Just Ascii
 
-    else if lower == "iso-8859-1" || lower == "latin1" || lower == "latin-1" then
+    else if lower == "iso-8859-1" || lower == "latin1" || lower == "latin-1" || lower == "iso8859-1" then
         Just Iso8859_1
+
+    else if lower == "iso-8859-2" || lower == "latin2" || lower == "latin-2" || lower == "iso8859-2" then
+        Just Iso8859_2
+
+    else if lower == "iso-8859-3" || lower == "latin3" || lower == "latin-3" || lower == "iso8859-3" then
+        Just Iso8859_3
+
+    else if lower == "iso-8859-4" || lower == "latin4" || lower == "latin-4" || lower == "iso8859-4" then
+        Just Iso8859_4
+
+    else if lower == "iso-8859-5" || lower == "iso8859-5" then
+        Just Iso8859_5
+
+    else if lower == "iso-8859-6" || lower == "iso8859-6" then
+        Just Iso8859_6
+
+    else if lower == "iso-8859-7" || lower == "iso8859-7" then
+        Just Iso8859_7
+
+    else if lower == "iso-8859-8" || lower == "iso8859-8" then
+        Just Iso8859_8
+
+    else if lower == "iso-8859-8-i" then
+        Just Iso8859_8I
+
+    else if lower == "iso-8859-10" || lower == "latin6" || lower == "latin-6" || lower == "iso8859-10" then
+        Just Iso8859_10
+
+    else if lower == "iso-8859-13" || lower == "latin7" || lower == "latin-7" || lower == "iso8859-13" then
+        Just Iso8859_13
+
+    else if lower == "iso-8859-14" || lower == "latin8" || lower == "latin-8" || lower == "iso8859-14" then
+        Just Iso8859_14
+
+    else if lower == "iso-8859-15" || lower == "latin9" || lower == "latin-9" || lower == "iso8859-15" then
+        Just Iso8859_15
+
+    else if lower == "iso-8859-16" || lower == "latin10" || lower == "latin-10" || lower == "iso8859-16" then
+        Just Iso8859_16
+
+    else if lower == "windows-874" || lower == "cp874" || lower == "tis-620" then
+        Just Windows874
+
+    else if lower == "windows-1250" || lower == "cp1250" then
+        Just Windows1250
+
+    else if lower == "windows-1251" || lower == "cp1251" then
+        Just Windows1251
 
     else if lower == "windows-1252" || lower == "cp1252" then
         Just Windows1252
 
-    else if lower == "gbk" || lower == "gb2312" then
+    else if lower == "windows-1253" || lower == "cp1253" then
+        Just Windows1253
+
+    else if lower == "windows-1254" || lower == "cp1254" then
+        Just Windows1254
+
+    else if lower == "windows-1255" || lower == "cp1255" then
+        Just Windows1255
+
+    else if lower == "windows-1256" || lower == "cp1256" then
+        Just Windows1256
+
+    else if lower == "windows-1257" || lower == "cp1257" then
+        Just Windows1257
+
+    else if lower == "windows-1258" || lower == "cp1258" then
+        Just Windows1258
+
+    else if lower == "koi8-r" || lower == "koi8r" then
+        Just Koi8R
+
+    else if lower == "koi8-u" || lower == "koi8u" then
+        Just Koi8U
+
+    else if lower == "ibm866" || lower == "cp866" || lower == "866" then
+        Just Ibm866
+
+    else if lower == "x-mac-cyrillic" || lower == "x-mac-ukrainian" then
+        Just XMacCyrillic
+
+    else if lower == "macintosh" || lower == "mac" || lower == "x-mac-roman" then
+        Just Macintosh
+
+    else if lower == "gbk" || lower == "gb2312" || lower == "x-gbk" then
         Just Gbk
 
-    else if lower == "shift_jis" || lower == "shift-jis" || lower == "sjis" then
+    else if lower == "gb18030" then
+        Just Gb18030
+
+    else if lower == "big5" || lower == "big5-hkscs" then
+        Just Big5
+
+    else if lower == "shift_jis" || lower == "shift-jis" || lower == "sjis" || lower == "x-sjis" then
         Just ShiftJis
+
+    else if lower == "iso-2022-jp" then
+        Just Iso2022Jp
 
     else if lower == "euc-jp" then
         Just EucJp
@@ -136,14 +344,8 @@ fromIanaName name =
     else if lower == "euc-kr" then
         Just EucKr
 
-    else if lower == "iso-8859-15" || lower == "latin9" || lower == "latin-9" then
-        Just Iso8859_15
-
-    else if lower == "big5" then
-        Just Big5
-
-    else if lower == "koi8-r" || lower == "koi8r" then
-        Just Koi8R
+    else if lower == "x-user-defined" then
+        Just XUserDefined
 
     else
         Nothing

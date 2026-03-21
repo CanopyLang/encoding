@@ -425,8 +425,64 @@ charsetToIanaNameTests =
             \() -> Expect.equal "iso-8859-15" (Charset.toIanaName Iso8859_15)
         , test "Big5" <|
             \() -> Expect.equal "big5" (Charset.toIanaName Big5)
+        , test "Iso8859_2" <|
+            \() -> Expect.equal "iso-8859-2" (Charset.toIanaName Iso8859_2)
+        , test "Iso8859_3" <|
+            \() -> Expect.equal "iso-8859-3" (Charset.toIanaName Iso8859_3)
+        , test "Iso8859_4" <|
+            \() -> Expect.equal "iso-8859-4" (Charset.toIanaName Iso8859_4)
+        , test "Iso8859_5" <|
+            \() -> Expect.equal "iso-8859-5" (Charset.toIanaName Iso8859_5)
+        , test "Iso8859_6" <|
+            \() -> Expect.equal "iso-8859-6" (Charset.toIanaName Iso8859_6)
+        , test "Iso8859_7" <|
+            \() -> Expect.equal "iso-8859-7" (Charset.toIanaName Iso8859_7)
+        , test "Iso8859_8" <|
+            \() -> Expect.equal "iso-8859-8" (Charset.toIanaName Iso8859_8)
+        , test "Iso8859_8I" <|
+            \() -> Expect.equal "iso-8859-8-i" (Charset.toIanaName Iso8859_8I)
+        , test "Iso8859_10" <|
+            \() -> Expect.equal "iso-8859-10" (Charset.toIanaName Iso8859_10)
+        , test "Iso8859_13" <|
+            \() -> Expect.equal "iso-8859-13" (Charset.toIanaName Iso8859_13)
+        , test "Iso8859_14" <|
+            \() -> Expect.equal "iso-8859-14" (Charset.toIanaName Iso8859_14)
+        , test "Iso8859_16" <|
+            \() -> Expect.equal "iso-8859-16" (Charset.toIanaName Iso8859_16)
+        , test "Windows874" <|
+            \() -> Expect.equal "windows-874" (Charset.toIanaName Windows874)
+        , test "Windows1250" <|
+            \() -> Expect.equal "windows-1250" (Charset.toIanaName Windows1250)
+        , test "Windows1251" <|
+            \() -> Expect.equal "windows-1251" (Charset.toIanaName Windows1251)
+        , test "Windows1253" <|
+            \() -> Expect.equal "windows-1253" (Charset.toIanaName Windows1253)
+        , test "Windows1254" <|
+            \() -> Expect.equal "windows-1254" (Charset.toIanaName Windows1254)
+        , test "Windows1255" <|
+            \() -> Expect.equal "windows-1255" (Charset.toIanaName Windows1255)
+        , test "Windows1256" <|
+            \() -> Expect.equal "windows-1256" (Charset.toIanaName Windows1256)
+        , test "Windows1257" <|
+            \() -> Expect.equal "windows-1257" (Charset.toIanaName Windows1257)
+        , test "Windows1258" <|
+            \() -> Expect.equal "windows-1258" (Charset.toIanaName Windows1258)
         , test "Koi8R" <|
             \() -> Expect.equal "koi8-r" (Charset.toIanaName Koi8R)
+        , test "Koi8U" <|
+            \() -> Expect.equal "koi8-u" (Charset.toIanaName Koi8U)
+        , test "Ibm866" <|
+            \() -> Expect.equal "ibm866" (Charset.toIanaName Ibm866)
+        , test "XMacCyrillic" <|
+            \() -> Expect.equal "x-mac-cyrillic" (Charset.toIanaName XMacCyrillic)
+        , test "Macintosh" <|
+            \() -> Expect.equal "macintosh" (Charset.toIanaName Macintosh)
+        , test "Gb18030" <|
+            \() -> Expect.equal "gb18030" (Charset.toIanaName Gb18030)
+        , test "Iso2022Jp" <|
+            \() -> Expect.equal "iso-2022-jp" (Charset.toIanaName Iso2022Jp)
+        , test "XUserDefined" <|
+            \() -> Expect.equal "x-user-defined" (Charset.toIanaName XUserDefined)
         ]
 
 
@@ -483,6 +539,82 @@ charsetFromIanaNameTests =
             \() -> Expect.equal (Just Koi8R) (Charset.fromIanaName "koi8-r")
         , test "koi8r alias" <|
             \() -> Expect.equal (Just Koi8R) (Charset.fromIanaName "koi8r")
+        , test "koi8-u" <|
+            \() -> Expect.equal (Just Koi8U) (Charset.fromIanaName "koi8-u")
+        , test "koi8u alias" <|
+            \() -> Expect.equal (Just Koi8U) (Charset.fromIanaName "koi8u")
+        , test "windows-1250" <|
+            \() -> Expect.equal (Just Windows1250) (Charset.fromIanaName "windows-1250")
+        , test "cp1250 alias" <|
+            \() -> Expect.equal (Just Windows1250) (Charset.fromIanaName "cp1250")
+        , test "windows-1251" <|
+            \() -> Expect.equal (Just Windows1251) (Charset.fromIanaName "windows-1251")
+        , test "cp1251 alias" <|
+            \() -> Expect.equal (Just Windows1251) (Charset.fromIanaName "cp1251")
+        , test "windows-1253" <|
+            \() -> Expect.equal (Just Windows1253) (Charset.fromIanaName "windows-1253")
+        , test "windows-1254" <|
+            \() -> Expect.equal (Just Windows1254) (Charset.fromIanaName "windows-1254")
+        , test "windows-1255" <|
+            \() -> Expect.equal (Just Windows1255) (Charset.fromIanaName "windows-1255")
+        , test "windows-1256" <|
+            \() -> Expect.equal (Just Windows1256) (Charset.fromIanaName "windows-1256")
+        , test "windows-1257" <|
+            \() -> Expect.equal (Just Windows1257) (Charset.fromIanaName "windows-1257")
+        , test "windows-1258" <|
+            \() -> Expect.equal (Just Windows1258) (Charset.fromIanaName "windows-1258")
+        , test "windows-874" <|
+            \() -> Expect.equal (Just Windows874) (Charset.fromIanaName "windows-874")
+        , test "tis-620 alias for windows-874" <|
+            \() -> Expect.equal (Just Windows874) (Charset.fromIanaName "tis-620")
+        , test "iso-8859-2" <|
+            \() -> Expect.equal (Just Iso8859_2) (Charset.fromIanaName "iso-8859-2")
+        , test "latin2 alias" <|
+            \() -> Expect.equal (Just Iso8859_2) (Charset.fromIanaName "latin2")
+        , test "iso-8859-3" <|
+            \() -> Expect.equal (Just Iso8859_3) (Charset.fromIanaName "iso-8859-3")
+        , test "iso-8859-4" <|
+            \() -> Expect.equal (Just Iso8859_4) (Charset.fromIanaName "iso-8859-4")
+        , test "iso-8859-5" <|
+            \() -> Expect.equal (Just Iso8859_5) (Charset.fromIanaName "iso-8859-5")
+        , test "iso-8859-6" <|
+            \() -> Expect.equal (Just Iso8859_6) (Charset.fromIanaName "iso-8859-6")
+        , test "iso-8859-7" <|
+            \() -> Expect.equal (Just Iso8859_7) (Charset.fromIanaName "iso-8859-7")
+        , test "iso-8859-8" <|
+            \() -> Expect.equal (Just Iso8859_8) (Charset.fromIanaName "iso-8859-8")
+        , test "iso-8859-8-i" <|
+            \() -> Expect.equal (Just Iso8859_8I) (Charset.fromIanaName "iso-8859-8-i")
+        , test "iso-8859-10" <|
+            \() -> Expect.equal (Just Iso8859_10) (Charset.fromIanaName "iso-8859-10")
+        , test "latin6 alias" <|
+            \() -> Expect.equal (Just Iso8859_10) (Charset.fromIanaName "latin6")
+        , test "iso-8859-13" <|
+            \() -> Expect.equal (Just Iso8859_13) (Charset.fromIanaName "iso-8859-13")
+        , test "iso-8859-14" <|
+            \() -> Expect.equal (Just Iso8859_14) (Charset.fromIanaName "iso-8859-14")
+        , test "iso-8859-16" <|
+            \() -> Expect.equal (Just Iso8859_16) (Charset.fromIanaName "iso-8859-16")
+        , test "latin10 alias" <|
+            \() -> Expect.equal (Just Iso8859_16) (Charset.fromIanaName "latin10")
+        , test "ibm866" <|
+            \() -> Expect.equal (Just Ibm866) (Charset.fromIanaName "ibm866")
+        , test "cp866 alias" <|
+            \() -> Expect.equal (Just Ibm866) (Charset.fromIanaName "cp866")
+        , test "x-mac-cyrillic" <|
+            \() -> Expect.equal (Just XMacCyrillic) (Charset.fromIanaName "x-mac-cyrillic")
+        , test "macintosh" <|
+            \() -> Expect.equal (Just Macintosh) (Charset.fromIanaName "macintosh")
+        , test "x-mac-roman alias" <|
+            \() -> Expect.equal (Just Macintosh) (Charset.fromIanaName "x-mac-roman")
+        , test "gb18030" <|
+            \() -> Expect.equal (Just Gb18030) (Charset.fromIanaName "gb18030")
+        , test "big5-hkscs alias" <|
+            \() -> Expect.equal (Just Big5) (Charset.fromIanaName "big5-hkscs")
+        , test "iso-2022-jp" <|
+            \() -> Expect.equal (Just Iso2022Jp) (Charset.fromIanaName "iso-2022-jp")
+        , test "x-user-defined" <|
+            \() -> Expect.equal (Just XUserDefined) (Charset.fromIanaName "x-user-defined")
         , test "unknown returns Nothing" <|
             \() -> Expect.equal Nothing (Charset.fromIanaName "unknown")
         , test "empty string returns Nothing" <|
